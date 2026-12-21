@@ -1,0 +1,26 @@
+# Native-arm64 friendly: python:3.12-slim is multi-arch, so Docker Desktop on
+# Apple Silicon and arm64 CI runners pull the matching linux/arm64 image without
+# qemu emulation. No --platform override is used.
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+# Create an unprivileged user, drop package/network utilities, and keep only a
+# writable /tmp. Runtime network access is additionally blocked by the manager
+# with network_mode="none".
+RUN groupadd --system sandboxuser \
+ && useradd --system --gid sandboxuser --create-home --home-dir /home/sandboxuser sandboxuser \
+ && rm -f /usr/bin/apt /usr/bin/apt-get /usr/bin/apt-cache /usr/bin/apt-mark \
+         /usr/bin/dpkg /usr/bin/dpkg-query /usr/bin/dpkg-deb \
+         /usr/bin/wget /bin/wget /usr/bin/curl /bin/curl \
+         /usr/bin/ssh /usr/bin/scp /usr/bin/nc /usr/bin/netcat \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /workspace /home/sandboxuser/.cache \
+ && chown -R sandboxuser:sandboxuser /workspace /home/sandboxuser /tmp
+
+WORKDIR /tmp
+USER sandboxuser
+
+CMD ["python", "-c", "print('sandbox-ready')"]
